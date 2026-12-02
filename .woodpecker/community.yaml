@@ -54,10 +54,9 @@ steps:
         from_secret: deploy_ssh_key
       # drone-ssh 协商的是 ECDSA 主机密钥，指纹须取 ssh_host_ecdsa_key
       fingerprint: SHA256:4In8QM/xTstFTeiQZnI+9u+kfVlNFoosRLt7jBJ1fhc
-      # 验证期部署到 /opt/signoz-community，与线上 /opt/signoz 并行；切换后改这里的目录
       script:
         - set -eu
-        - cd /opt/signoz-community
-        - docker compose pull signoz
-        - docker compose up -d --no-deps signoz
+        - cd /opt/signoz
+        - docker compose pull signoz-signoz-0
+        - docker compose up -d --no-deps signoz-signoz-0
         - docker compose ps
