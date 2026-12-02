@@ -41,17 +41,14 @@ steps:
   - name: deploy
     image: docker.io/library/docker:29-cli
     depends_on: [image]
-    environment:
-      SSH_KEY:
-        from_secret: xzai_infa_ssh_key
+    volumes:
+      - /opt/woodpecker/deploy-key/id_ed25519:/deploy-key/id_ed25519:ro
     commands:
       - apk add --no-cache openssh-client
-      - install -d -m 700 ~/.ssh
-      - printf '%s\n' "$${SSH_KEY}" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
-      - echo '172.16.128.23 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKUBvOu6OMhEtpXavsBk46vJt1VJ24s/AUSEDc3N8eKq' > ~/.ssh/known_hosts
+      - echo '172.16.128.23 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKUBvOu6OMhEtpXavsBk46vJt1VJ24s/AUSEDc3N8eKq' > /tmp/known_hosts
       # 验证期部署到 /opt/signoz-community，与线上 /opt/signoz 并行；切换后改这里的目录
       - |
-        ssh -o BatchMode=yes root@172.16.128.23 'set -eu
+        ssh -o BatchMode=yes -i /deploy-key/id_ed25519 -o UserKnownHostsFile=/tmp/known_hosts root@172.16.128.23 'set -eu
         cd /opt/signoz-community
         docker compose pull signoz
         docker compose up -d --no-deps signoz
