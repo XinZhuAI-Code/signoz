@@ -1,6 +1,7 @@
 # 构建社区版（含通用 OIDC）amd64 镜像，推送后部署到 xzai-infa。
 # 只手动触发：Woodpecker 里 Run pipeline 选工作流 community。
-# 仓库需在 Woodpecker 设为 trusted volumes（挂载宿主 docker.sock 与 Docker 配置）。
+# 依赖 XinZhuAI-Code 组织级 Secret：volces_cr_username、volces_cr_password、deploy_ssh_key；
+# buildx 插件需在 server 的 WOODPECKER_PLUGINS_PRIVILEGED 白名单里。
 when:
   - event: manual
 
@@ -15,6 +16,7 @@ steps:
     image: docker.io/library/golang:1.25-bookworm
     commands:
       - git describe --tags --always > target-version
+      - printf '%s\nlatest\n' "$(cat target-version)" > .tags
       - make go-build-community-amd64 VERSION="$(cat target-version)" BRANCH_NAME="$${CI_COMMIT_BRANCH}"
 
   - name: js-build
@@ -26,31 +28,33 @@ steps:
       - make js-build
 
   - name: image
-    image: docker.io/library/docker:29-cli
+    image: docker.io/woodpeckerci/plugin-docker-buildx:6.1.2
     depends_on: [go-build, js-build]
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - /root/.docker/config.json:/root/.docker/config.json:ro
-    commands:
-      - IMAGE=xinzhu-ai-cn-beijing.cr.volces.com/infra/signoz-community
-      - TAG=$(cat target-version)
-      - docker build --build-arg TARGETARCH=amd64 -f cmd/community/Dockerfile -t "$${IMAGE}:$${TAG}" -t "$${IMAGE}:latest" .
-      - docker push "$${IMAGE}:$${TAG}"
-      - docker push "$${IMAGE}:latest"
+    settings:
+      registry: xinzhu-ai-cn-beijing.cr.volces.com
+      repo: xinzhu-ai-cn-beijing.cr.volces.com/infra/signoz-community
+      dockerfile: cmd/community/Dockerfile
+      platforms: linux/amd64
+      tags_file: .tags
+      username:
+        from_secret: volces_cr_username
+      password:
+        from_secret: volces_cr_password
 
   - name: deploy
-    image: docker.io/library/docker:29-cli
+    image: docker.io/appleboy/drone-ssh:1.8.6
     depends_on: [image]
-    volumes:
-      - /opt/woodpecker/deploy-key/id_ed25519:/deploy-key/id_ed25519:ro
-    commands:
-      - apk add --no-cache openssh-client
-      - echo '172.16.128.23 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKUBvOu6OMhEtpXavsBk46vJt1VJ24s/AUSEDc3N8eKq' > /tmp/known_hosts
+    settings:
+      host: 172.16.128.23
+      username: root
+      key:
+        from_secret: deploy_ssh_key
+      fingerprint: SHA256:dmxXqFoGcs7TIAvjH9PrJ0eRDvJBAEqjMcWm3hDl83o
       # 验证期部署到 /opt/signoz-community，与线上 /opt/signoz 并行；切换后改这里的目录
-      - |
-        ssh -o BatchMode=yes -i /deploy-key/id_ed25519 -o UserKnownHostsFile=/tmp/known_hosts root@172.16.128.23 'set -eu
-        cd /opt/signoz-community
-        docker compose pull signoz
-        docker compose up -d --no-deps signoz
-        docker compose ps
-        docker image prune -f'
+      script:
+        - set -eu
+        - cd /opt/signoz-community
+        - docker compose pull signoz
+        - docker compose up -d --no-deps signoz
+        - docker compose ps
+        - docker image prune -f
