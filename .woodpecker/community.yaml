@@ -1,24 +1,13 @@
 # 构建社区版（含通用 OIDC）amd64 镜像，推送后部署到 xzai-infa。
 # 只手动触发：Woodpecker 里 Run pipeline 选工作流 community。
-# 依赖 Secret：全局 volces_cr_username、volces_cr_password、proxy_url、no_proxy，组织级 deploy_ssh_key；
+# 依赖 XinZhuAI-Code 组织级 Secret：volces_cr_username、volces_cr_password、deploy_ssh_key；
 # buildx 插件需在 server 的 WOODPECKER_PLUGINS_PRIVILEGED 白名单里。
 when:
   - event: manual
 
-variables:
-  # 代理来自全局 Secret proxy_url / no_proxy（日志里打码）；server 不再把自身代理注入步骤，需要代理的步骤自己声明
-  - &proxy_env
-    HTTP_PROXY:
-      from_secret: proxy_url
-    HTTPS_PROXY:
-      from_secret: proxy_url
-    NO_PROXY:
-      from_secret: no_proxy
-
 clone:
   - name: clone
     image: docker.io/woodpeckerci/plugin-git
-    environment: *proxy_env
     settings:
       tags: true
 
@@ -26,7 +15,6 @@ steps:
   - name: go-build
     image: docker.io/library/golang:1.25-bookworm
     environment:
-      <<: *proxy_env
       # 运行镜像是 alpine（musl），须静态链接
       CGO_ENABLED: "0"
     commands:
@@ -37,7 +25,6 @@ steps:
   - name: js-build
     image: docker.io/library/node:22-bookworm
     environment:
-      <<: *proxy_env
       NODE_OPTIONS: --max-old-space-size=8192
     commands:
       - npm install -g pnpm@10
@@ -51,12 +38,6 @@ steps:
       repo: xinzhu-ai-cn-beijing.cr.volces.com/infra/signoz-community
       dockerfile: cmd/community/Dockerfile
       platforms: linux/amd64
-      http_proxy:
-        from_secret: proxy_url
-      https_proxy:
-        from_secret: proxy_url
-      no_proxy:
-        from_secret: no_proxy
       tags_file: .tags
       username:
         from_secret: volces_cr_username
