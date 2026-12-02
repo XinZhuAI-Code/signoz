@@ -49,7 +49,8 @@ steps:
       username: root
       key:
         from_secret: deploy_ssh_key
-      fingerprint: SHA256:dmxXqFoGcs7TIAvjH9PrJ0eRDvJBAEqjMcWm3hDl83o
+      # drone-ssh 协商的是 ECDSA 主机密钥，指纹须取 ssh_host_ecdsa_key
+      fingerprint: SHA256:4In8QM/xTstFTeiQZnI+9u+kfVlNFoosRLt7jBJ1fhc
       # 验证期部署到 /opt/signoz-community，与线上 /opt/signoz 并行；切换后改这里的目录
       script:
         - set -eu
