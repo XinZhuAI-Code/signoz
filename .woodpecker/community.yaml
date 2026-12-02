@@ -1,0 +1,59 @@
+# 构建社区版（含通用 OIDC）amd64 镜像，推送后部署到 xzai-infa。
+# 只手动触发：Woodpecker 里 Run pipeline 选工作流 community。
+# 仓库需在 Woodpecker 设为 trusted volumes（挂载宿主 docker.sock 与 Docker 配置）。
+when:
+  - event: manual
+
+clone:
+  - name: clone
+    image: docker.io/woodpeckerci/plugin-git
+    settings:
+      tags: true
+
+steps:
+  - name: go-build
+    image: docker.io/library/golang:1.25-bookworm
+    commands:
+      - git describe --tags --always > target-version
+      - make go-build-community-amd64 VERSION="$(cat target-version)" BRANCH_NAME="$${CI_COMMIT_BRANCH}"
+
+  - name: js-build
+    image: docker.io/library/node:22-bookworm
+    environment:
+      NODE_OPTIONS: --max-old-space-size=8192
+    commands:
+      - npm install -g pnpm@10
+      - make js-build
+
+  - name: image
+    image: docker.io/library/docker:29-cli
+    depends_on: [go-build, js-build]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /root/.docker/config.json:/root/.docker/config.json:ro
+    commands:
+      - IMAGE=xinzhu-ai-cn-beijing.cr.volces.com/infra/signoz-community
+      - TAG=$(cat target-version)
+      - docker build --build-arg TARGETARCH=amd64 -f cmd/community/Dockerfile -t "$${IMAGE}:$${TAG}" -t "$${IMAGE}:latest" .
+      - docker push "$${IMAGE}:$${TAG}"
+      - docker push "$${IMAGE}:latest"
+
+  - name: deploy
+    image: docker.io/library/docker:29-cli
+    depends_on: [image]
+    environment:
+      SSH_KEY:
+        from_secret: xzai_infa_ssh_key
+    commands:
+      - apk add --no-cache openssh-client
+      - install -d -m 700 ~/.ssh
+      - printf '%s\n' "$${SSH_KEY}" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+      - echo '172.16.128.23 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKUBvOu6OMhEtpXavsBk46vJt1VJ24s/AUSEDc3N8eKq' > ~/.ssh/known_hosts
+      # 验证期部署到 /opt/signoz-community，与线上 /opt/signoz 并行；切换后改这里的目录
+      - |
+        ssh -o BatchMode=yes root@172.16.128.23 'set -eu
+        cd /opt/signoz-community
+        docker compose pull signoz
+        docker compose up -d --no-deps signoz
+        docker compose ps
+        docker image prune -f'
