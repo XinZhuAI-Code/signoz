@@ -61,4 +61,3 @@ steps:
         - docker compose pull signoz
         - docker compose up -d --no-deps signoz
         - docker compose ps
-        - docker image prune -f
