@@ -47,7 +47,13 @@ steps:
   - name: deploy
     image: docker.io/appleboy/drone-ssh:1.8.6
     depends_on: [image]
+    environment:
+      CR_USERNAME:
+        from_secret: volces_cr_username
+      CR_PASSWORD:
+        from_secret: volces_cr_password
     settings:
+      envs: [CR_USERNAME, CR_PASSWORD]
       host: 172.16.16.164
       username: root
       key:
@@ -57,6 +63,7 @@ steps:
       script:
         - set -eu
         - cd /opt/signoz
+        - printf '%s' "$CR_PASSWORD" | docker login xinzhu-ai-cn-beijing.cr.volces.com -u "$CR_USERNAME" --password-stdin
         - docker compose pull signoz-signoz-0
         - docker compose up -d --no-deps signoz-signoz-0
         - docker compose ps
