@@ -83,6 +83,11 @@ export const AIQueryBuilder: Story = {
 	play: openAIQueryBuilder,
 };
 
+/** A new time series panel from the AI explorer's Add to dashboard, opened on its AI query. */
+export const AIExplorerExport: Story = {
+	args: { panel: 'new', aiExplorerExport: true },
+};
+
 /** A number panel: one value, formatted, with comparison thresholds. */
 export const NumberPanel: Story = {
 	args: { panel: 'p99-latency' },
@@ -202,6 +207,12 @@ export const ConfigHeatmap: Story = {
 export const HeatmapTracesField: Story = {
 	args: { panel: 'new', newPanelKind: 'heatmap' },
 	play: pickHeatmapTracesField,
+};
+
+/** A new distribution panel's config pane, every section expanded. */
+export const ConfigDistribution: Story = {
+	args: { panel: 'new', newPanelKind: 'distribution' },
+	play: expandConfigSections,
 };
 
 /** A new list panel's config pane, every section expanded. */

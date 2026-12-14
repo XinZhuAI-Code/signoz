@@ -7,8 +7,6 @@ export const defaultMatchType = '1';
 // default eval window
 export const defaultEvalWindow = '5m0s';
 
-export const defaultFrequency = '1m0s';
-
 // default compare op: above
 export const defaultCompareOp = '1';
 
@@ -76,6 +74,7 @@ export interface AlertRuleTopContributors {
 	labels: Labels;
 	count: number;
 	relatedLogsLink: string;
+	relatedAuditLogsLink: string;
 	relatedTracesLink: string;
 	relatedAITracesLink: string;
 }
@@ -92,6 +91,7 @@ export interface AlertRuleTimelineTableResponse {
 	fingerprint: number;
 	value: number;
 	relatedLogsLink?: string;
+	relatedAuditLogsLink?: string;
 	relatedTracesLink?: string;
 	relatedAITracesLink?: string;
 }
